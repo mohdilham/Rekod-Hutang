@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rekodhutang-pasangan-v3';
+const CACHE_NAME = 'rekodhutang-pasangan-v3.1';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
