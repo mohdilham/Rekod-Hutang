@@ -364,6 +364,53 @@
     .sheet-head h3 { margin: 0; font-size: 17px; }
     .close-x { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 16px; }
 
+
+    /* Receipt Upload Dropzone & Preview */
+    .upload-box {
+      border: 1.5px dashed var(--border);
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-box:hover, .upload-box.has-file {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .upload-preview {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+    .upload-preview.show { display: flex; }
+    .upload-thumb {
+      width: 44px; height: 44px; border-radius: 8px; object-fit: cover;
+      background: var(--surface-2); flex-shrink: 0; border: 1px solid var(--border);
+      display: grid; place-items: center; font-size: 18px;
+    }
+    .receipt-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      margin-top: 5px; padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700;
+      background: var(--primary-soft); color: var(--primary);
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      cursor: pointer;
+    }
+    .receipt-viewer-img {
+      width: 100%; max-height: 62vh; object-fit: contain;
+      border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
     /* Toast */
     .toast {
       position: fixed; top: calc(74px + env(safe-area-inset-top, 0px)); left: 50%;
@@ -497,9 +544,12 @@
 
     <!-- TAB 3: REKOD BAYARAN -->
     <section class="view" id="view-payments">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
         <h2 style="margin:0; font-size:18px;">Rekod Bayaran</h2>
-        <button class="btn btn-accent btn-sm" onclick="openPaymentModal()">+ Rekod Bayaran</button>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-outline btn-sm" onclick="openCsvImportModal()" title="Muat naik pukal rekod bayaran dari CSV">⬆️ CSV</button>
+          <button class="btn btn-accent btn-sm" onclick="openPaymentModal()">+ Rekod Bayaran</button>
+        </div>
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -763,8 +813,58 @@
             <input type="text" class="form-control" id="pNote" placeholder="Ansuran Disember" />
           </div>
         </div>
+        <div class="form-group">
+          <label>Bukti Bayaran / Resit (Gambar atau PDF — Pilihan)</label>
+          <input type="file" id="pReceiptFile" accept="image/*,application/pdf" style="display:none" onchange="handleReceiptSelect(event)" />
+          <div class="upload-box" id="uploadDropBox" onclick="document.getElementById('pReceiptFile').click()">
+            <div style="font-size:13px; font-weight:600; color:var(--primary);">📎 Muat Naik Resit / Tangkap Gambar</div>
+            <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Sokong resit DuitNow, bank (JPG/PNG) atau PDF • Auto-simpan ke Google Drive</div>
+          </div>
+          <div class="upload-preview" id="uploadPreviewBox">
+            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+              <div class="upload-thumb" id="uploadThumb">📄</div>
+              <div style="min-width:0;">
+                <div id="uploadFileName" style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">resit.jpg</div>
+                <div id="uploadFileMeta" style="font-size:11px; color:var(--text-muted);">Sedia dimuat naik</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-danger-soft btn-sm" onclick="clearReceiptSelection()">Buang</button>
+          </div>
+        </div>
         <button type="submit" class="btn btn-accent btn-block">Simpan Bayaran</button>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PRATONTON RESIT -->
+  <div class="modal-backdrop" id="receiptModal">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3 id="receiptModalTitle">Bukti Bayaran / Resit</h3>
+        <button class="close-x" onclick="closeModal('receiptModal')">&times;</button>
+      </div>
+      <div id="receiptModalBody" style="text-align:center;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT PUKAL CSV BAYARAN -->
+  <div class="modal-backdrop" id="csvImportModal">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>Muat Naik Rekod Bayaran (CSV)</h3>
+        <button class="close-x" onclick="closeModal('csvImportModal')">&times;</button>
+      </div>
+      <p style="font-size:13px; color:var(--text-muted); margin-top:0;">
+        Muat naik banyak rekod bayaran sekaligus menggunakan fail <strong>.csv</strong>. Anda boleh muat turun templat rasmi di bawah sebagai panduan.
+      </p>
+      <button type="button" class="btn btn-soft btn-sm btn-block" style="margin-bottom:12px;" onclick="downloadPaymentCsvTemplate()">⬇️ Muat Turun Templat CSV Bayaran</button>
+      <input type="file" id="bulkPayCsvFile" accept=".csv,text/csv" style="display:none" onchange="handleBulkPaymentCsv(event)" />
+      <div class="upload-box" onclick="document.getElementById('bulkPayCsvFile').click()">
+        <div style="font-size:13.5px; font-weight:700; color:var(--primary);">📂 Pilih Fail CSV Rekod Bayaran</div>
+        <div style="font-size:11.5px; color:var(--text-muted); margin-top:3px;">Lajur: Tarikh, ID_Hutang, Jumlah_RM, Dibayar_Oleh, Kaedah, No_Rujukan, Catatan</div>
+      </div>
     </div>
   </div>
 
@@ -813,6 +913,7 @@
     let debtFilter = "all";
     let deferredPrompt = null;
     let isSyncing = false;
+    let syncQueued = false;
 
     function loadState() {
       try {
@@ -870,14 +971,13 @@
     function saveState(triggerAutoSync = true) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderAll();
-      if (triggerAutoSync && syncCfg.autoSync && syncCfg.url) {
-        if (navigator.onLine) {
+      if (triggerAutoSync && syncCfg.url) {
+        syncCfg.pendingSync = true;
+        localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
+        populateSyncUI();
+        updateOnlineStatus();
+        if (syncCfg.autoSync && navigator.onLine) {
           smartSyncNow(true);
-        } else {
-          syncCfg.pendingSync = true;
-          localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
-          populateSyncUI();
-          updateOnlineStatus();
         }
       }
     }
@@ -1258,6 +1358,7 @@
           const debt = state.debts.find((d) => d.id === p.debtId);
           const name = debt ? debt.name : (p.debtName || p.debtId);
           const payer = p.paidBy || "Bersama";
+          const hasReceipt = !!(p.receiptUrl || p.receiptData);
           return `
             <div class="pay-card">
               <div class="pay-left">
@@ -1267,6 +1368,7 @@
                   • ${p.date || '-'} • ${escapeHtml(p.method || 'Bank')}${p.reference ? ' • ' + escapeHtml(p.reference) : ''}
                 </small>
                 ${p.note ? `<small style="font-style:italic;">"${escapeHtml(p.note)}"</small>` : ''}
+                ${hasReceipt ? `<button type="button" class="receipt-chip" onclick="viewReceipt('${p.id}')">📎 Lihat Resit${p.receiptUrl ? ' (Drive)' : ''}</button>` : ''}
               </div>
               <div class="pay-right">
                 <span class="pay-amt">+${fmtRM(p.amount)}</span>
@@ -1348,6 +1450,127 @@
     }
 
     // PAYMENT CRUD
+    let pendingReceipt = null; // { name, mime, dataUrl, sizeLabel }
+
+    function clearReceiptSelection() {
+      pendingReceipt = null;
+      const inp = document.getElementById("pReceiptFile");
+      if (inp) inp.value = "";
+      document.getElementById("uploadPreviewBox").classList.remove("show");
+      document.getElementById("uploadDropBox").classList.remove("has-file");
+    }
+
+    function handleReceiptSelect(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      if (file.type === "application/pdf") {
+        if (file.size > 2.5 * 1024 * 1024) {
+          showToast("Fail PDF melebihi 2.5MB. Sila muat naik tangkapan skrin (gambar) resit.");
+          clearReceiptSelection();
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          pendingReceipt = {
+            name: file.name,
+            mime: "application/pdf",
+            dataUrl: reader.result,
+            sizeLabel: Math.round(file.size / 1024) + " KB (PDF)"
+          };
+          showReceiptPreviewUI();
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      if (file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1100;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            const compressedUrl = canvas.toDataURL("image/jpeg", 0.78);
+            const approxKb = Math.round((compressedUrl.length * 3) / 4 / 1024);
+            pendingReceipt = {
+              name: file.name.replace(/\.[^.]+$/, "") + ".jpg",
+              mime: "image/jpeg",
+              dataUrl: compressedUrl,
+              sizeLabel: approxKb + " KB (Dioptimumkan)"
+            };
+            showReceiptPreviewUI();
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      showToast("Format tidak disokong. Pilih gambar (JPG/PNG) atau PDF.");
+      clearReceiptSelection();
+    }
+
+    function showReceiptPreviewUI() {
+      if (!pendingReceipt) return;
+      const thumb = document.getElementById("uploadThumb");
+      if (pendingReceipt.mime.startsWith("image/")) {
+        thumb.innerHTML = `<img src="${pendingReceipt.dataUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:7px;" />`;
+      } else {
+        thumb.textContent = "📑";
+      }
+      document.getElementById("uploadFileName").textContent = pendingReceipt.name;
+      document.getElementById("uploadFileMeta").textContent = pendingReceipt.sizeLabel;
+      document.getElementById("uploadPreviewBox").classList.add("show");
+      document.getElementById("uploadDropBox").classList.add("has-file");
+    }
+
+    function viewReceipt(payId) {
+      const p = state.payments.find((x) => x.id === payId);
+      if (!p) return;
+      const debt = state.debts.find((d) => d.id === p.debtId);
+      const title = debt ? debt.name : (p.debtName || "Bukti Bayaran");
+      document.getElementById("receiptModalTitle").textContent = "Resit: " + title;
+
+      const body = document.getElementById("receiptModalBody");
+      const src = p.receiptData || "";
+      const driveUrl = p.receiptUrl || "";
+
+      let contentHtml = `<div style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">
+        Tarikh: <strong>${escapeHtml(p.date)}</strong> • Jumlah: <strong>${fmtRM(p.amount)}</strong>${p.reference ? ' • Ruj: ' + escapeHtml(p.reference) : ''}
+      </div>`;
+
+      if (src && src.startsWith("data:image/")) {
+        contentHtml += `<img src="${src}" class="receipt-viewer-img" alt="Resit Bayaran" />`;
+      } else if (src && src.startsWith("data:application/pdf")) {
+        contentHtml += `<iframe src="${src}" style="width:100%; height:55vh; border:1px solid var(--border); border-radius:12px;"></iframe>`;
+      } else if (driveUrl) {
+        // Cuba paparkan pratonton jika fail Drive ialah gambar, dan sediakan butang buka Google Drive
+        const matchId = driveUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || driveUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (matchId && (!p.receiptMime || p.receiptMime.startsWith("image/"))) {
+          contentHtml += `<img src="https://drive.google.com/thumbnail?id=${matchId[1]}&sz=w1000" class="receipt-viewer-img" onerror="this.style.display='none'" alt="Resit Google Drive" />`;
+        }
+      }
+
+      if (driveUrl) {
+        contentHtml += `<a href="${escapeHtml(driveUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-block" style="margin-top:12px; text-decoration:none;">☁️ Buka Resit Penuh di Google Drive</a>`;
+      } else if (src) {
+        contentHtml += `<div style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">Disimpan di peranti • Akan dimuat naik ke Google Drive secara automatik semasa Sync.</div>`;
+      }
+
+      body.innerHTML = contentHtml;
+      document.getElementById("receiptModal").classList.add("open");
+    }
+
     function openPaymentModal(preselectDebtId = "") {
       const sel = document.getElementById("pDebt");
       if (!state.debts.length) { showToast("Sila tambah hutang terlebih dahulu."); return; }
@@ -1362,6 +1585,7 @@
       document.getElementById("pPaidBy").value = profile.role || "Suami";
       document.getElementById("pRef").value = "";
       document.getElementById("pNote").value = "";
+      clearReceiptSelection();
       updateQuickPayChips();
       document.getElementById("payModal").classList.add("open");
     }
@@ -1387,7 +1611,7 @@
 
       const prevBal = getDebtStats(debt).balance;
       const uniqueId = "PAY-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
-      state.payments.push({
+      const newPay = {
         id: uniqueId,
         date: document.getElementById("pDate").value,
         debtId: debt.id,
@@ -1396,9 +1620,15 @@
         paidBy: document.getElementById("pPaidBy").value || profile.role,
         method: document.getElementById("pMethod").value,
         reference: document.getElementById("pRef").value.trim(),
-        note: document.getElementById("pNote").value.trim()
-      });
+        note: document.getElementById("pNote").value.trim(),
+        receiptName: pendingReceipt ? pendingReceipt.name : "",
+        receiptMime: pendingReceipt ? pendingReceipt.mime : "",
+        receiptData: pendingReceipt ? pendingReceipt.dataUrl : "",
+        receiptUrl: ""
+      };
+      state.payments.push(newPay);
 
+      clearReceiptSelection();
       closeModal("payModal");
       saveState(true);
 
@@ -1406,8 +1636,91 @@
       if (prevBal > 0 && newBal <= 0.005) {
         showToast("🎉 Tahniah! " + debt.name + " telah SELESAI dilangsaikan!");
       } else {
-        showToast("Bayaran " + fmtRM(amount) + " direkodkan.");
+        showToast("Bayaran " + fmtRM(amount) + (newPay.receiptData ? " + Resit direkodkan." : " direkodkan."));
       }
+    }
+
+    // BULK CSV PAYMENT IMPORT
+    function openCsvImportModal() {
+      document.getElementById("csvImportModal").classList.add("open");
+    }
+
+    function downloadPaymentCsvTemplate() {
+      const sampleId = state.debts.length ? state.debts[0].id : "HTG-001";
+      const rows = [
+        ["Tarikh", "ID_Hutang", "Jumlah_RM", "Dibayar_Oleh", "Kaedah", "No_Rujukan", "Catatan"],
+        [new Date().toISOString().slice(0, 10), sampleId, "500.00", profile.role || "Suami", "DuitNow", "DN-20261201", "Ansuran bulanan"]
+      ];
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      downloadBlob(csv, "Templat_Rekod_Bayaran.csv", "text/csv;charset=utf-8;");
+      showToast("Templat CSV dimuat turun.");
+    }
+
+    function parseCsvLine(line) {
+      const res = [];
+      let cur = "", inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === "," && !inQuotes) {
+          res.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    function handleBulkPaymentCsv(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const lines = String(reader.result || "").split(/\r?\n/).filter((l) => l.trim());
+          if (lines.length < 2) throw new Error("Fail CSV kosong.");
+          let added = 0;
+          for (let i = 1; i < lines.length; i++) {
+            const cols = parseCsvLine(lines[i]);
+            if (cols.length < 3) continue;
+            const dateStr = cols[0].slice(0, 10);
+            const idOrName = cols[1].toLowerCase();
+            const amt = parseFloat(String(cols[2]).replace(/[^0-9.-]/g, "")) || 0;
+            if (!dateStr || amt <= 0) continue;
+
+            const debt = state.debts.find(
+              (d) => d.id.toLowerCase() === idOrName || d.name.toLowerCase().includes(idOrName)
+            );
+            if (!debt) continue;
+
+            state.payments.push({
+              id: "PAY-CSV-" + Date.now() + "-" + i,
+              date: dateStr,
+              debtId: debt.id,
+              debtName: debt.name,
+              amount: amt,
+              paidBy: cols[3] || profile.role || "Bersama",
+              method: cols[4] || "Pemindahan Bank",
+              reference: cols[5] || "",
+              note: cols[6] || "",
+              receiptUrl: ""
+            });
+            added++;
+          }
+          if (added === 0) throw new Error("Tiada baris sepadan dengan ID/Nama Hutang sedia ada.");
+          closeModal("csvImportModal");
+          saveState(true);
+          showToast(`✅ ${added} rekod bayaran berjaya dimuat naik!`);
+        } catch (err) {
+          showToast("Ralat CSV: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
     }
 
     function deletePayment(id) {
@@ -1528,7 +1841,11 @@
     async function pullFromSheets(silent = false) {
       saveSyncSettings(false);
       if (!syncCfg.url) { if (!silent) showToast("Sila masukkan Web App URL dahulu."); return; }
-      if (!navigator.onLine || isSyncing) return;
+      if (!navigator.onLine) return;
+      if (syncCfg.pendingSync || (state.deletedDebtIds && state.deletedDebtIds.length) || (state.deletedPaymentIds && state.deletedPaymentIds.length)) {
+        return smartSyncNow(silent);
+      }
+      if (isSyncing) { syncQueued = true; return; }
 
       isSyncing = true;
       setSyncVisual("syncing", "Menarik...");
@@ -1554,6 +1871,10 @@
       } finally {
         isSyncing = false;
         updateOnlineStatus();
+        if (syncQueued) {
+          syncQueued = false;
+          setTimeout(() => smartSyncNow(true), 250);
+        }
       }
     }
 
@@ -1561,7 +1882,7 @@
       saveSyncSettings(false);
       if (!syncCfg.url) { if (!silent) showToast("Sila masukkan Web App URL Google Sheets dahulu."); return; }
       if (!navigator.onLine) { if (!silent) showToast("Offline — akan disegerak automatik bila online."); return; }
-      if (isSyncing) return;
+      if (isSyncing) { syncQueued = true; return; }
 
       isSyncing = true;
       setSyncVisual("syncing", "Sync...");
@@ -1584,7 +1905,15 @@
 
         // Terima hasil gabungan terkini (termasuk rekod baharu pasangan!)
         if (Array.isArray(json.debts)) state.debts = json.debts;
-        if (Array.isArray(json.payments)) state.payments = json.payments;
+        if (Array.isArray(json.payments)) {
+          // Kekalkan receiptData tempatan hanya jika receiptUrl belum dijana
+          const localReceiptMap = new Map();
+          state.payments.forEach((p) => { if (p.receiptData) localReceiptMap.set(p.id, p.receiptData); });
+          state.payments = json.payments.map((p) => ({
+            ...p,
+            receiptData: p.receiptUrl ? "" : (localReceiptMap.get(p.id) || "")
+          }));
+        }
         state.deletedDebtIds = [];
         state.deletedPaymentIds = [];
         syncCfg.pendingSync = false;
@@ -1598,6 +1927,10 @@
       } finally {
         isSyncing = false;
         updateOnlineStatus();
+        if (syncQueued) {
+          syncQueued = false;
+          setTimeout(() => smartSyncNow(true), 250);
+        }
       }
     }
 
